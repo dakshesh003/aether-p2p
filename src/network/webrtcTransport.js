@@ -38,7 +38,7 @@ export async function decompressHandshake(rawString) {
   return atob(trimmed);
 }
 
-export function waitForIceGathering(pc, timeoutMs = 4000) {
+export function waitForIceGathering(pc, timeoutMs = 6000) {
   return new Promise((resolve) => {
     if (pc.iceGatheringState === 'complete') {
       resolve();

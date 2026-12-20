@@ -39,6 +39,7 @@ let currentSafetyCode = null;
 let localRole = 'host';
 let reconnectTimeout = null;
 let statsInterval = null;
+let keepaliveInterval = null;
 
 // Decentralized Identity & Libp2p Node State
 let localIdentity = null;
@@ -309,6 +310,10 @@ function disableWorkspace() {
     clearInterval(statsInterval);
     statsInterval = null;
   }
+  if (keepaliveInterval) {
+    clearInterval(keepaliveInterval);
+    keepaliveInterval = null;
+  }
   if (chatInput) {
     chatInput.disabled = true;
     chatInput.placeholder = 'Establish WebRTC link to chat...';
@@ -447,10 +452,16 @@ function createPeerConnection() {
       if (reconnectTimeout) {
         clearTimeout(reconnectTimeout);
         reconnectTimeout = null;
+        if (statusBadge) {
+          statusBadge.textContent = 'CONNECTED';
+          statusBadge.className = 'badge connected';
+        }
         logToCipherStream('Reconnected successfully.');
         appendSystemMessage('Secure channel restored.');
       }
-      enableWorkspace();
+      if (!isE2EEActive) {
+        enableWorkspace();
+      }
       const pathInfo = await inspectConnectionPath(localConnection);
       updatePathBadge(pathInfo);
       if (!statsInterval) {
@@ -460,20 +471,29 @@ function createPeerConnection() {
           }
         }, 5000);
       }
+      if (!keepaliveInterval) {
+        keepaliveInterval = setInterval(() => {
+          if (isE2EEActive && dataChannel && dataChannel.readyState === 'open') {
+            sendEncryptedPacket({ type: 'keepalive' }, true);
+          }
+        }, 15000);
+      }
     } else if (localConnection.connectionState === 'disconnected') {
       if (statusBadge) {
         statusBadge.textContent = 'RECONNECTING';
         statusBadge.className = 'badge reconnecting';
       }
-      attemptIceRestart(localConnection);
-      logToCipherStream('Link disconnected temporarily. Attempting ICE restart...');
+      if (p2pHandle) {
+        attemptIceRestart(localConnection);
+      }
+      logToCipherStream('Link disconnected temporarily. Waiting for NAT/ICE recovery...');
 
       if (!reconnectTimeout) {
         reconnectTimeout = setTimeout(() => {
           disableWorkspace();
           appendSystemMessage('Secure channel lost (reconnection timeout).');
           reconnectTimeout = null;
-        }, 12000);
+        }, 20000);
       }
     } else if (localConnection.connectionState === 'failed' || localConnection.connectionState === 'closed') {
       if (reconnectTimeout) {
@@ -741,12 +761,14 @@ async function initiateSessionRekey() {
   }
 }
 
-async function sendEncryptedPacket(dataObj) {
+async function sendEncryptedPacket(dataObj, silent = false) {
   if (!isE2EEActive || !secureSession || !dataChannel) return;
   try {
     const envelope = await secureSession.encryptMessage(dataObj);
     dataChannel.send(JSON.stringify(envelope));
-    logToCipherStream(`Ciphertext sent [epoch ${envelope.epoch} seq ${envelope.seq}]: ${envelope.ciphertextB64.substring(0, 42)}...`, true);
+    if (!silent) {
+      logToCipherStream(`Ciphertext sent [epoch ${envelope.epoch} seq ${envelope.seq}]: ${envelope.ciphertextB64.substring(0, 42)}...`, true);
+    }
   } catch (err) {
     logToCipherStream(`Send Encryption Error: ${err.message}`);
   }
@@ -757,7 +779,9 @@ async function sendEncryptedPacket(dataObj) {
 // -----------------------------------------------------------------------------
 
 async function handleDecryptedMessage(data) {
-  if (data.type === 'chat') {
+  if (data.type === 'keepalive') {
+    return;
+  } else if (data.type === 'chat') {
     appendChatMessage('remote', data.content);
   } else if (data.type === 'file-meta') {
     fileTransferMgr.registerIncomingMeta(data);

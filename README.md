@@ -6,7 +6,7 @@ There is no backend database, no login server, and no account system.
 
 ## Where to Run It
 
-- **Live on IPFS**: `https://ipfs.filebase.io/ipfs/bafybeicwfavcpgftysl5ts5f575nzptr52hyd65tkzafdjrgxddx6wlusa/`
+- **Live on IPFS**: `https://ipfs.filebase.io/ipfs/bafybeib745hjad2etvctpywv6ozzl2nd2az4ablstopavyec7xcqgnm24e/`
   *(Note: Pinata's public gateway blocks free-tier HTML with `ERR_ID:00023`; use `ipfs.filebase.io`, your own local Kubo node, or any gateway that serves `text/html` for the CID above.)*
 - **Air-gapped single HTML file**: Download `aether-vault-standalone.html` from [GitHub Releases](https://github.com/dakshesh003/aether-p2p/releases/tag/v2.0.0) (or click **Offline Vault** in the app header) and open it directly from disk.
 - **Local IPFS archive**: Download `aether-p2p.car` from Releases and import it into Kubo:
