@@ -1,0 +1,44 @@
+{
+  "name": "aether-p2p",
+  "version": "2.0.0-alpha.1",
+  "description": "Decentralized, End-to-End Encrypted P2P Communication and File-Sharing Vault",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:standalone": "node scripts/build-standalone.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "ipfs:car": "node scripts/build-ipfs-car.mjs",
+    "ipfs:deploy": "node scripts/deploy-ipfs.mjs",
+    "ipfs:verify": "node scripts/verify-ipfs-gateways.mjs",
+    "ipns:publish": "node scripts/ipns-publish.mjs",
+    "ipns:verify": "node scripts/ipns-verify.mjs",
+    "relay:start": "node relay-node/server.mjs"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "ipfs-car": "^3.1.0",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@libp2p/bootstrap": "^12.0.41",
+    "@libp2p/circuit-relay-v2": "^4.2.20",
+    "@libp2p/crypto": "^5.2.1",
+    "@libp2p/gossipsub": "^17.2.7",
+    "@libp2p/identify": "^4.1.21",
+    "@libp2p/kad-dht": "^16.4.14",
+    "@libp2p/noise": "^17.0.13",
+    "@libp2p/peer-id": "^6.0.19",
+    "@libp2p/ping": "^3.1.20",
+    "@libp2p/webrtc": "^8.0.2",
+    "@libp2p/websockets": "^10.1.29",
+    "@libp2p/yamux": "^8.0.13",
+    "@multiformats/multiaddr": "^13.0.3",
+    "@noble/hashes": "^2.5.1",
+    "libp2p": "^3.5.6"
+  }
+}

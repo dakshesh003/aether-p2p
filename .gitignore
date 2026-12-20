@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-ipfs/
+relay-node/data/
+relay-node/*.pb
+deploy/ipfs-targets.json
+deploy/ipns-config.json
+.DS_Store
+*.log

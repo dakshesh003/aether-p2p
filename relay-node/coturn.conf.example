@@ -1,0 +1,26 @@
+# Self-Hosted CoTURN Configuration for Aether P2P Operators
+# Replace YOUR_PUBLIC_IP, YOUR_DOMAIN, and credentials before deploying.
+
+listening-port=3478
+tls-listening-port=5349
+fingerprint
+lt-cred-mech
+use-auth-secret
+# Generate with: openssl rand -hex 32
+static-auth-secret=CHANGE_ME_STRONG_SECRET
+realm=turn.your-domain.org
+
+# Static user alternative (disable use-auth-secret if using static user)
+# user=aether:CHANGE_ME_PASSWORD
+
+# Restrict relaying to prevent SSRF / open-relay abuse
+no-loopback-peers
+no-multicast-peers
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+
+# TLS certificates (Let's Encrypt / ACME)
+# cert=/etc/letsencrypt/live/turn.your-domain.org/fullchain.pem
+# pkey=/etc/letsencrypt/live/turn.your-domain.org/privkey.pem

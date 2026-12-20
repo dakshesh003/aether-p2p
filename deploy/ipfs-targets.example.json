@@ -1,0 +1,37 @@
+{
+  "minReplicas": 2,
+  "kuboNodes": [
+    {
+      "name": "local-kubo",
+      "rpcUrl": "http://127.0.0.1:5001",
+      "enabled": true
+    },
+    {
+      "name": "secondary-kubo-node",
+      "rpcUrl": "https://ipfs-rpc.example.org",
+      "enabled": false
+    }
+  ],
+  "pinningServices": [
+    {
+      "name": "pinata",
+      "type": "pinata",
+      "endpoint": "https://api.pinata.cloud/pinning/pinByHash",
+      "tokenEnv": "PINATA_JWT",
+      "enabled": false
+    },
+    {
+      "name": "generic-psa",
+      "type": "psa",
+      "endpoint": "https://api.pinning-service.example.org",
+      "tokenEnv": "IPFS_PSA_TOKEN",
+      "enabled": false
+    }
+  ],
+  "gateways": [
+    "http://127.0.0.1:8080",
+    "https://ipfs.io",
+    "https://dweb.link",
+    "https://w3s.link"
+  ]
+}

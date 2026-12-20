@@ -1,0 +1,18 @@
+{
+  "keyName": "aether-p2p-release",
+  "lifetime": "720h",
+  "ttl": "15m",
+  "republishIntervalHours": 12,
+  "kuboRpcUrls": [
+    "http://127.0.0.1:5001"
+  ],
+  "delegatedRoutingEndpoints": [
+    "https://delegated-ipfs.dev"
+  ],
+  "gateways": [
+    "http://127.0.0.1:8080",
+    "https://ipfs.io",
+    "https://dweb.link"
+  ],
+  "dnsLinkDomain": "_dnslink.aether.example.org"
+}

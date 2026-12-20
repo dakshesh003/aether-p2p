@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aether P2P — E2EE Serverless Communication Vault</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#000000">
 </head>
 <body>
@@ -20,6 +20,12 @@
         AETHER<span>P2P</span>
       </div>
       <div class="nav-actions">
+        <button id="btn-open-identity-modal" class="badge badge-ice-mode" title="Manage Cryptographic Ed25519 Identity Vault">
+          <span id="label-identity-badge">ID: INITIALIZING</span>
+        </button>
+        <button id="btn-open-mesh-modal" class="badge badge-ice-mode" title="Configure Libp2p Bootstrap & Circuit Relay Nodes">
+          <span id="label-mesh-status">MESH: STANDALONE</span>
+        </button>
         <button id="btn-open-ice-settings" class="badge badge-ice-mode" title="Configure STUN & NAT Traversal Settings">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -1px; margin-right: 4px;">
             <circle cx="12" cy="12" r="3"/>
@@ -35,6 +41,7 @@
           </svg>
           Offline Vault
         </button>
+        <div id="path-mode-badge" class="badge" title="Transport Path: Direct P2P vs Relayed">PATH: IDLE</div>
         <div id="connection-status" class="badge">DISCONNECTED</div>
       </div>
     </div>
@@ -62,7 +69,7 @@
               <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"/>
               <path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"/>
               <circle cx="8" cy="12" r="2"/>
-            </div>
+            </svg>
             Handshake Manager
           </div>
           
@@ -82,7 +89,7 @@
               <p style="font-size: 0.8rem; color: var(--color-text-secondary); margin-bottom: var(--space-8);">Copy this offer and send it to your peer:</p>
               <div class="code-display-box">
                 <textarea id="local-offer-code" class="form-control" readonly placeholder="Generating handshake..."></textarea>
-                <button class="btn btn-copy" onclick="copyText('local-offer-code')">Copy</button>
+                <button type="button" class="btn btn-copy" data-copy-target="local-offer-code">Copy</button>
               </div>
               
               <div class="form-group" style="margin-top: var(--space-12);">
@@ -105,13 +112,30 @@
                 <p style="font-size: 0.8rem; color: var(--color-text-secondary); margin-bottom: var(--space-8);">Send this answer back to the host:</p>
                 <div class="code-display-box">
                   <textarea id="local-answer-code" class="form-control" readonly placeholder="Generating answer..."></textarea>
-                  <button class="btn btn-copy" onclick="copyText('local-answer-code')">Copy</button>
+                  <button type="button" class="btn btn-copy" data-copy-target="local-answer-code">Copy</button>
                 </div>
                 <p style="font-size: 0.75rem; color: var(--color-accent); font-weight: 600;">Waiting for Host to finalize link...</p>
               </div>
             </div>
 
             <button id="btn-reset-handshake" class="btn btn-secondary" style="display: none; margin-top: var(--space-8);">Reset Handshake</button>
+
+            <!-- Decentralized P2P Discovery & Libp2p Dialing -->
+            <div class="connection-step" id="libp2p-discovery-panel">
+              <span class="form-label">Decentralized P2P Dial &amp; Rendezvous</span>
+              <div class="form-group" style="margin-bottom: var(--space-8);">
+                <input type="text" id="remote-peer-target" class="form-control" placeholder="Target PeerId (12D3...) or /multiaddr">
+              </div>
+              <button id="btn-dial-libp2p-peer" class="btn btn-secondary btn-sm" style="width: 100%; margin-bottom: var(--space-12);">Dial via Libp2p &amp; Negotiate WebRTC</button>
+              <div class="form-group" style="margin-bottom: var(--space-8);">
+                <input type="text" id="rendezvous-room-secret" class="form-control" placeholder="Optional blinded rendezvous secret (min 6 chars)">
+              </div>
+              <div class="btn-group-half">
+                <button id="btn-join-rendezvous" class="btn btn-secondary btn-sm">Join Blinded Room</button>
+                <button id="btn-announce-rendezvous" class="btn btn-secondary btn-sm" disabled>Announce Self</button>
+              </div>
+              <div id="rendezvous-peer-list" class="rendezvous-list"></div>
+            </div>
           </div>
         </div>
 
@@ -205,7 +229,18 @@
           
           <div class="inspector-box">
             <div class="inspector-box-title">Encryption Key Metadata</div>
-            <div id="crypto-key-meta" class="inspector-data">Symmetric Cipher: AES-GCM (256-bit)<br>Key Exchange: ECDH (Curve P-256)<br>Transmitting: Binary chunks (16KB)</div>
+            <div id="crypto-key-meta" class="inspector-data">Symmetric Cipher: AES-GCM (256-bit, Directional + AAD)<br>Key Exchange: Ed25519-Signed ECDH P-256 + HKDF-SHA256<br>Replay Window: 128-packet sliding counter | Epoch: <span id="session-epoch-label">1</span></div>
+          </div>
+
+          <div class="inspector-box">
+            <div class="inspector-box-title">Local Cryptographic Identity</div>
+            <div id="inspector-local-peer-id" class="inspector-data">Generating Ed25519 PeerId...</div>
+          </div>
+
+          <div class="inspector-box">
+            <div class="inspector-box-title">Connection Path &amp; Forward Secrecy</div>
+            <div id="inspector-path-details" class="inspector-data">Path: Idle (Awaiting P2P link)</div>
+            <button id="btn-rekey-session" class="btn btn-secondary btn-sm" style="margin-top: var(--space-8); width: 100%;" disabled>Rekey Session (Advance Epoch)</button>
           </div>
 
         </div>
@@ -341,6 +376,77 @@
     </div>
   </div>
 
+  <!-- Cryptographic Identity Vault Modal -->
+  <div id="identity-vault-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Cryptographic Identity Vault</h3>
+        <button id="btn-close-identity-modal" class="btn-close-modal" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="inspector-box" style="margin-bottom: var(--space-12);">
+          <div class="inspector-box-title">Active Ed25519 PeerId</div>
+          <div id="modal-identity-peerid" class="inspector-data">Unavailable</div>
+          <div class="inspector-box-title" style="margin-top: var(--space-8);">Public Key SHA-256 Fingerprint</div>
+          <div id="modal-identity-fingerprint" class="inspector-data">Unavailable</div>
+        </div>
+        <div class="form-group">
+          <label for="identity-passphrase" class="form-label">Vault Backup / Lock Passphrase (min 8 chars)</label>
+          <input type="password" id="identity-passphrase" class="form-control" placeholder="Enter passphrase for encrypted backup or unlock">
+        </div>
+        <div class="btn-group-half" style="margin-bottom: var(--space-12);">
+          <button id="btn-export-identity" class="btn btn-primary btn-sm">Export Encrypted ID</button>
+          <button id="btn-rotate-identity" class="btn btn-secondary btn-sm">Rotate Identity Key</button>
+        </div>
+        <div class="form-group">
+          <label for="input-import-identity" class="form-label">Import Encrypted Identity (.aether-id.json)</label>
+          <input type="file" id="input-import-identity" class="form-control" accept=".json,application/json">
+        </div>
+        <div class="btn-group-half">
+          <button id="btn-export-audit-data" class="btn btn-secondary btn-sm">Export Public Metadata</button>
+          <button id="btn-wipe-local-vault" class="btn btn-secondary btn-sm">Wipe Local Vault</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mesh & Relay Infrastructure Modal -->
+  <div id="mesh-settings-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Decentralized Mesh &amp; Relays</h3>
+        <button id="btn-close-mesh-modal" class="btn-close-modal" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.8rem; color: var(--color-text-secondary); margin-bottom: var(--space-12);">
+          Configure independent bootstrap and Circuit Relay v2 multiaddrs. Zero single operator is mandatory.
+        </p>
+        <div class="form-group">
+          <label for="mesh-bootstrap-input" class="form-label">Bootstrap Multiaddrs (one per line)</label>
+          <textarea id="mesh-bootstrap-input" class="form-control" rows="3" placeholder="/dns4/relay.example.org/tcp/443/wss/p2p/12D3..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="mesh-relay-input" class="form-label">Circuit Relay v2 Multiaddrs (one per line)</label>
+          <textarea id="mesh-relay-input" class="form-control" rows="3" placeholder="/dns4/relay.example.org/tcp/443/wss/p2p/12D3..."></textarea>
+        </div>
+        <div class="btn-group-half">
+          <button id="btn-save-mesh-settings" class="btn btn-primary">Save &amp; Start Mesh</button>
+          <button id="btn-stop-mesh" class="btn btn-secondary">Disconnect Mesh</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Footer -->
   <footer>
     <div class="container">
@@ -348,6 +454,6 @@
     </div>
   </footer>
 
-  <script src="script.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

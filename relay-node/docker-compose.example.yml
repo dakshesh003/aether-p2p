@@ -1,0 +1,24 @@
+services:
+  aether-libp2p-relay:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ..:/app
+      - ./data:/app/relay-node/data
+    environment:
+      AETHER_RELAY_PORT: "9090"
+      AETHER_RELAY_HOST: "0.0.0.0"
+      AETHER_RELAY_KEY_PATH: "/app/relay-node/data/relay-key.pb"
+      # Set AETHER_RELAY_ANNOUNCE to your TLS WSS reverse-proxy multiaddr, e.g.:
+      # AETHER_RELAY_ANNOUNCE: "/dns4/relay.your-domain.org/tcp/443/wss"
+    command: ["node", "relay-node/server.mjs"]
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+
+  aether-coturn:
+    image: coturn/coturn:4.6-alpine
+    network_mode: host
+    volumes:
+      - ./coturn.conf.example:/etc/coturn/turnserver.conf:ro
+    restart: unless-stopped
