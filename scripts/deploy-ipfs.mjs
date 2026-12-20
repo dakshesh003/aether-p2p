@@ -46,7 +46,44 @@ async function importCarToKubo(node, cid, carBytes) {
   return { provider: node.name, type: 'kubo', cid, status: 'pinned' };
 }
 
+function collectFiles(dir, base = dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...collectFiles(full, base));
+    } else if (entry.isFile()) {
+      out.push({ full, rel: path.relative(base, full).replace(/\\/g, '/') });
+    }
+  }
+  return out;
+}
+
 async function pinViaPinata(service, cid, token) {
+  const distDir = path.join(rootDir, 'dist');
+  if (fs.existsSync(distDir)) {
+    const files = collectFiles(distDir);
+    const form = new FormData();
+    const folderName = 'aether-p2p';
+    for (const f of files) {
+      const bytes = fs.readFileSync(f.full);
+      form.append('file', new Blob([bytes]), `${folderName}/${f.rel}`);
+    }
+    form.append('pinataOptions', JSON.stringify({ cidVersion: 1 }));
+    form.append('pinataMetadata', JSON.stringify({ name: `aether-p2p-${cid.slice(0, 12)}` }));
+
+    const uploadRes = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form
+    });
+    if (!uploadRes.ok) {
+      throw new Error(`Pinata upload HTTP ${uploadRes.status}: ${await uploadRes.text()}`);
+    }
+    const json = await uploadRes.json();
+    return { provider: service.name, type: 'pinata', cid: json.IpfsHash || cid, status: 'pinned' };
+  }
+
   const res = await fetch(service.endpoint, {
     method: 'POST',
     headers: {
