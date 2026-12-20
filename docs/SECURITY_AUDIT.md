@@ -7,7 +7,9 @@ Aether assumes an untrusted network and hosting environment:
 - **Hosting & Gateways**: Public gateways or static hosts can disappear or attempt to serve tampered bundles unless content-addressed (IPFS CID) or run locally (`Offline Vault` / local Kubo node).
 - **Signaling & Relays**: Bootstrap nodes, DHT peers, GossipSub forwarders, and Circuit Relay v2 / TURN servers can inspect connection metadata and drop or replay frames, but must never read plaintext or forge peer identities.
 - **Connected Peers**: A peer may attempt active MITM key substitution, ciphertext reflection, packet replay, filename XSS, or mid-transfer chunk corruption.
-- **Local Origin**: Browser `localStorage` and unencrypted IndexedDB entries share the web origin; strict CSP (`script-src 'self' blob:`) and encrypted `.aether-id.json` exports protect key material.
+- **Local Origin**: Browser `localStorage` and unencrypted IndexedDB entries are origin-bound (not encrypted at rest unless a user supplies a vault passphrase via `persistLocalIdentity(identity, passphrase)`); strict CSP (`script-src 'self' blob:`, `connect-src 'self' wss: https:`) and passphrase-encrypted `.aether-id.json` exports protect key material.
+- **Replay Protection**: Session packets use a 128-packet sliding window; KEX envelopes, libp2p signaling envelopes, and rendezvous announcements enforce a 5-minute TTL + bounded per-peer nonce replay cache.
+- **Relay & TURN Hygiene**: `relay-node/server.mjs` enforces `0o600` POSIX permissions on `relay-key.pb` and bounded Circuit Relay v2 data/duration limits; CoTURN operators must set a fresh `static-auth-secret` before starting TURN.
 
 ## Cryptographic Design
 

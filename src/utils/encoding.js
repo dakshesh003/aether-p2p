@@ -53,3 +53,32 @@ export function canonicalJson(obj) {
   const keys = Object.keys(obj).sort();
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
 }
+
+// Bounded TTL replay cache for signed nonces (KEX, signaling, discovery)
+export function createNonceReplayCache(ttlMs = 5 * 60 * 1000, maxEntries = 2048) {
+  const entries = new Map();
+
+  function prune(now) {
+    for (const [k, exp] of entries) {
+      if (exp <= now) entries.delete(k);
+    }
+    while (entries.size > maxEntries) {
+      const oldestKey = entries.keys().next().value;
+      entries.delete(oldestKey);
+    }
+  }
+
+  return {
+    consume(key) {
+      if (!key) return false;
+      const now = Date.now();
+      prune(now);
+      if (entries.has(key)) return false;
+      entries.set(key, now + ttlMs);
+      return true;
+    },
+    clear() {
+      entries.clear();
+    }
+  };
+}

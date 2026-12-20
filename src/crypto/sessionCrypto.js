@@ -6,9 +6,10 @@
 // - Forward-secret epoch rekeying
 
 import { signWithIdentity, verifyPeerSignature, recordOrVerifyContact } from '../identity/identityManager.js';
-import { uint8ToBase64, base64ToUint8, sha256, formatFingerprint } from '../utils/encoding.js';
+import { uint8ToBase64, base64ToUint8, sha256, formatFingerprint, createNonceReplayCache } from '../utils/encoding.js';
 
 const REPLAY_WINDOW_SIZE = 128;
+const seenKexNonces = createNonceReplayCache(5 * 60 * 1000, 1024);
 
 export async function generateEphemeralEcdh() {
   return globalThis.crypto.subtle.generateKey(
@@ -70,6 +71,9 @@ export async function establishSecureSession({
   const sigValid = await verifyPeerSignature(remoteKex.publicKeyB64, remoteKex.peerId, unsigned, sigB64);
   if (!sigValid) {
     throw new Error('Peer key-exchange signature failed Ed25519 authentication (possible MITM).');
+  }
+  if (!remoteKex.sessionNonce || !seenKexNonces.consume(`${remoteKex.peerId}:${remoteKex.epoch}:${remoteKex.sessionNonce}`)) {
+    throw new Error('Replayed or duplicate key-exchange nonce rejected.');
   }
 
   let contactRecord = null;

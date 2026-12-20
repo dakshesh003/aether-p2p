@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { generateLocalIdentity } from '../src/identity/identityManager.js';
 import { createAetherNode } from '../src/network/p2pNode.js';
-import { registerLibp2pSignaling, verifySignedSignal } from '../src/network/libp2pSignaling.js';
+import { registerLibp2pSignaling, verifySignedSignal, createSignedSignal } from '../src/network/libp2pSignaling.js';
 import {
   initiateWebRtcViaLibp2p,
   handleIncomingWebRtcOffer,
@@ -107,8 +107,14 @@ describe('Phase 8: WebRTC Integration, Libp2p Signaling & Path Inspection', () =
       senderPeerId: alice.peerId,
       publicKeyB64: bob.publicKeyB64,
       sigB64: 'AAAA',
+      nonce: '01',
       timestamp: Date.now()
     }, alice.peerId)).toBe(false);
+
+    // Valid signal accepted once, then replayed signal rejected
+    const validEnv = await createSignedSignal(alice, { type: 'webrtc-offer', sdp: 'v=0' });
+    expect(await verifySignedSignal(validEnv, alice.peerId)).toBe(true);
+    expect(await verifySignedSignal(validEnv, alice.peerId)).toBe(false);
   });
 
   it('classifies direct-host, direct-stun, and relayed-turn paths via RTCPeerConnection.getStats()', async () => {

@@ -6,8 +6,10 @@ tls-listening-port=5349
 fingerprint
 lt-cred-mech
 use-auth-secret
-# Generate with: openssl rand -hex 32
-static-auth-secret=CHANGE_ME_STRONG_SECRET
+# MANDATORY BEFORE DEPLOYING: Replace with a freshly generated 256-bit secret:
+#   openssl rand -hex 32
+# Never run CoTURN in production with a placeholder secret.
+static-auth-secret=REPLACE_WITH_OPENSSL_RAND_HEX_32_REQUIRED
 realm=turn.your-domain.org
 
 # Static user alternative (disable use-auth-secret if using static user)

@@ -1,9 +1,10 @@
 import { peerIdFromString } from '@libp2p/peer-id';
 import { signWithIdentity, verifyPeerSignature } from '../identity/identityManager.js';
-import { uint8ToHex } from '../utils/encoding.js';
+import { uint8ToHex, createNonceReplayCache } from '../utils/encoding.js';
 
 export const AETHER_SIGNAL_PROTOCOL = '/aether/signal/2.0.0';
 export const AETHER_DATA_FALLBACK_PROTOCOL = '/aether/data-fallback/2.0.0';
+const seenSignalNonces = createNonceReplayCache(5 * 60 * 1000, 2048);
 
 async function readStreamJson(stream) {
   const chunks = [];
@@ -38,7 +39,7 @@ export async function createSignedSignal(identity, body) {
 }
 
 export async function verifySignedSignal(envelope, expectedRemotePeerId = null) {
-  if (!envelope || !envelope.senderPeerId || !envelope.publicKeyB64 || !envelope.sigB64) {
+  if (!envelope || !envelope.senderPeerId || !envelope.publicKeyB64 || !envelope.sigB64 || !envelope.nonce) {
     return false;
   }
   if (expectedRemotePeerId && envelope.senderPeerId !== expectedRemotePeerId) {
@@ -49,7 +50,9 @@ export async function verifySignedSignal(envelope, expectedRemotePeerId = null) 
     return false;
   }
   const { sigB64, ...unsigned } = envelope;
-  return verifyPeerSignature(envelope.publicKeyB64, envelope.senderPeerId, unsigned, sigB64);
+  const sigOk = await verifyPeerSignature(envelope.publicKeyB64, envelope.senderPeerId, unsigned, sigB64);
+  if (!sigOk) return false;
+  return seenSignalNonces.consume(`${envelope.senderPeerId}:${envelope.nonce}`);
 }
 
 export async function sendLibp2pSignal(node, identity, targetPeerIdStr, body) {

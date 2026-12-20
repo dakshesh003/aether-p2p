@@ -78,6 +78,38 @@ describe('Phase 10: Cryptographic Security, Anti-MITM, Replay Protection & File 
     await expect(bobSession.decryptMessage(env1)).rejects.toThrow(/Replay/);
   });
 
+  it('rejects replayed KEX handshakes with duplicate sessionNonce and epoch', async () => {
+    const aliceId = await generateLocalIdentity();
+    const bobId = await generateLocalIdentity();
+    const [aliceEcdh, bobEcdh] = await Promise.all([generateEphemeralEcdh(), generateEphemeralEcdh()]);
+    const aliceNonce = uint8ToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+    const bobNonce = uint8ToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+
+    const bobKex = await createAuthenticatedKeyExchange({
+      identity: bobId,
+      role: 'joiner',
+      ecdhKeyPair: bobEcdh,
+      sessionNonce: bobNonce
+    });
+
+    await establishSecureSession({
+      localIdentity: aliceId,
+      localRole: 'host',
+      localEcdhKeyPair: aliceEcdh,
+      localNonce: aliceNonce,
+      remoteKex: bobKex
+    });
+
+    // Replaying the exact same bobKex must be rejected
+    await expect(establishSecureSession({
+      localIdentity: aliceId,
+      localRole: 'host',
+      localEcdhKeyPair: aliceEcdh,
+      localNonce: aliceNonce,
+      remoteKex: bobKex
+    })).rejects.toThrow(/Replayed|duplicate/i);
+  });
+
   it('rejects MITM substitution of ephemeral ECDH keys lacking valid Ed25519 signature', async () => {
     const aliceId = await generateLocalIdentity();
     const bobId = await generateLocalIdentity();

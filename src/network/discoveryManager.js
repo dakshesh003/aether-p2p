@@ -1,8 +1,9 @@
 import { peerIdFromString } from '@libp2p/peer-id';
-import { sha256, uint8ToHex } from '../utils/encoding.js';
+import { sha256, uint8ToHex, createNonceReplayCache } from '../utils/encoding.js';
 import { signWithIdentity, verifyPeerSignature } from '../identity/identityManager.js';
 
 const RENDEZVOUS_MAX_AGE_MS = 5 * 60 * 1000;
+const seenAnnounceNonces = createNonceReplayCache(RENDEZVOUS_MAX_AGE_MS, 2048);
 
 export async function deriveBlindedRendezvousTopic(roomSecret) {
   if (!roomSecret || String(roomSecret).trim().length < 6) {
@@ -58,6 +59,7 @@ export function createDiscoveryManager({ node, identity }) {
         };
         const valid = await verifyPeerSignature(msg.publicKeyB64, msg.peerId, unsigned, msg.sigB64);
         if (!valid) return;
+        if (!msg.nonce || !seenAnnounceNonces.consume(`${msg.peerId}:${msg.nonce}`)) return;
 
         onPeerAnnounced?.({
           peerId: msg.peerId,

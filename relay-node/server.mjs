@@ -18,8 +18,13 @@ async function loadOrCreateRelayKey(keyPath) {
   }
   const priv = await generateKeyPair('Ed25519');
   if (keyPath) {
-    fs.mkdirSync(path.dirname(keyPath), { recursive: true });
-    fs.writeFileSync(keyPath, privateKeyToProtobuf(priv));
+    fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(keyPath, privateKeyToProtobuf(priv), { mode: 0o600 });
+    try {
+      fs.chmodSync(keyPath, 0o600);
+    } catch {
+      // Ignore on filesystems without POSIX chmod support
+    }
   }
   return priv;
 }
@@ -29,8 +34,11 @@ export async function startRelayServer({
   announceAddrs = [],
   keyPath = null,
   maxReservations = 64,
+  defaultDurationLimit = 2 * 60 * 1000,
+  defaultDataLimit = BigInt(1024 * 1024),
   allowLocalMultiaddrs = false,
   enableDht = true,
+  dhtClientMode = false,
   enablePubSub = true
 } = {}) {
   const privateKey = await loadOrCreateRelayKey(keyPath);
@@ -41,7 +49,9 @@ export async function startRelayServer({
     circuitRelay: circuitRelayServer({
       reservations: {
         maxReservations,
-        applyDefaultLimit: true
+        applyDefaultLimit: true,
+        defaultDurationLimit,
+        defaultDataLimit
       }
     })
   };
@@ -49,7 +59,7 @@ export async function startRelayServer({
   if (enableDht) {
     services.dht = kadDHT({
       protocol: '/aether/kad/1.0.0',
-      clientMode: false,
+      clientMode: dhtClientMode,
       peerInfoMapper: allowLocalMultiaddrs ? passthroughMapper : removePrivateAddressesMapper
     });
   }
